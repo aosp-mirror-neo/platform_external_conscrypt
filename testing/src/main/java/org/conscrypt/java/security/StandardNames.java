@@ -372,6 +372,15 @@ public final class StandardNames {
             Arrays.asList("x25519 (29)", "secp256r1 (23)", "secp384r1 (24)");
     private static final List<String> ELLIPTIC_CURVES_DEFAULT_PQC = Arrays.asList(
             "x25519mlkem768 (4588)", "x25519 (29)", "secp256r1 (23)", "secp384r1 (24)");
+    // Conscrypt is updatable, so these tests may run against a newer Conscrypt module whose
+    // default named groups prefer P-384. Accept those orderings in addition to the ones above.
+    private static final List<String> ELLIPTIC_CURVES_DEFAULT_P384_FIRST =
+            Arrays.asList("secp384r1 (24)", "x25519 (29)", "secp256r1 (23)");
+    private static final List<String> ELLIPTIC_CURVES_DEFAULT_PQC_P384_FIRST = Arrays.asList(
+            "x25519mlkem768 (4588)", "secp384r1 (24)", "x25519 (29)", "secp256r1 (23)");
+    private static final List<List<String>> ELLIPTIC_CURVES_DEFAULT_ACCEPTED =
+            Arrays.asList(ELLIPTIC_CURVES_DEFAULT, ELLIPTIC_CURVES_DEFAULT_PQC,
+                    ELLIPTIC_CURVES_DEFAULT_P384_FIRST, ELLIPTIC_CURVES_DEFAULT_PQC_P384_FIRST);
 
     /**
      * Asserts that the cipher suites array is non-null and that it
@@ -495,8 +504,7 @@ public final class StandardNames {
     public static void assertDefaultEllipticCurves(String[] curves) {
         List<String> actualList = Arrays.asList(curves);
         assertTrue("Unexpected default curves list: " + actualList,
-                   actualList.equals(ELLIPTIC_CURVES_DEFAULT)
-                           || actualList.equals(ELLIPTIC_CURVES_DEFAULT_PQC));
+                ELLIPTIC_CURVES_DEFAULT_ACCEPTED.contains(actualList));
     }
 
     public static void assertSSLContextEnabledProtocols(String version, String[] protocols) {
