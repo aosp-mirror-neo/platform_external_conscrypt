@@ -14,6 +14,7 @@ import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.PublicKey;
 import java.security.SecureRandom;
+import java.security.Security;
 import java.security.Signature;
 import java.security.SignatureException;
 import java.security.SignatureSpi;
@@ -42,6 +43,7 @@ public class OpaqueProvider extends Provider {
   public OpaqueProvider() {
     super(NAME, 1.0, "test provider");
     put("Signature.NONEwithECDSA", OpaqueSignatureSpi.ECDSA.class.getName());
+    put("Signature.NONEwithECDSA SupportedKeyClasses", DelegatingPrivateKey.class.getName());
     put("Cipher.RSA/ECB/NoPadding", OpaqueCipherSpi.NoPadding.class.getName());
     put("Cipher.RSA/ECB/PKCS1Padding", OpaqueCipherSpi.PKCS1Padding.class.getName());
   }
@@ -96,13 +98,31 @@ public class OpaqueProvider extends Provider {
 
     @Override
     protected void engineInitSign(PrivateKey privateKey) throws InvalidKeyException {
-      DelegatingPrivateKey opaqueKey = (DelegatingPrivateKey) privateKey;
-      try {
-        delegate = Signature.getInstance(algorithm);
-      } catch (NoSuchAlgorithmException e) {
-        throw new InvalidKeyException(e);
+      if (!(privateKey instanceof DelegatingPrivateKey)) {
+        throw new InvalidKeyException("Unsupported key type");
       }
-      delegate.initSign(opaqueKey.getDelegate());
+      DelegatingPrivateKey opaqueKey = (DelegatingPrivateKey) privateKey;
+      Signature found = null;
+      Provider[] providers = Security.getProviders("Signature." + algorithm);
+      if (providers != null) {
+        for (Provider p : providers) {
+          if (NAME.equals(p.getName())) {
+            continue;
+          }
+          try {
+            Signature sig = Signature.getInstance(algorithm, p);
+            sig.initSign(opaqueKey.getDelegate());
+            found = sig;
+            break;
+          } catch (NoSuchAlgorithmException | InvalidKeyException | RuntimeException ignored) {
+            // Try next provider.
+          }
+        }
+      }
+      if (found == null) {
+        throw new InvalidKeyException("No provider found for " + algorithm);
+      }
+      delegate = found;
     }
 
     @Override

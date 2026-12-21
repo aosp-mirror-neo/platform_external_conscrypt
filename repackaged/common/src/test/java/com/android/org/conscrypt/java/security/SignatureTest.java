@@ -2795,55 +2795,52 @@ public class SignatureTest {
         }
     }
 
-    // Tests that an opaque key will be accepted by the ECDSA signature and will delegate to a
-    // functioning alternative provider
+    // Tests that an opaque key is handled via JCA delayed provider selection by a functioning
+    // alternative provider when Conscrypt does not wrap opaque keys for Signature.
     @Test
     public void test_NONEwithECDSA_OpaqueKey() throws Exception {
         KeyPairGenerator keyGen = KeyPairGenerator.getInstance("EC");
         keyGen.initialize(256);
         KeyPair kp = keyGen.generateKeyPair();
 
-        // Insert this at #2 so that Conscrypt is still the first provider and CryptoUpcalls
-        // has to drop to manual provider selection rather than relying on Signature's internals
         Security.insertProviderAt(new OpaqueProvider(), 2);
         try {
-            Signature sig = Signature.getInstance(
-                "NONEwithECDSA", TestUtils.getConscryptProvider());
+            Signature sig = Signature.getInstance("NONEwithECDSA");
             sig.initSign(OpaqueProvider.wrapKeyMarked(kp.getPrivate()));
             sig.update(new byte[]{1, 2, 3, 4, 5, 6, 7, 8});
             byte[] data = sig.sign();
 
-            sig.initVerify(kp.getPublic());
-            sig.update(new byte[]{1, 2, 3, 4, 5, 6, 7, 8});
-            assertTrue(sig.verify(data));
+            Signature verifySig = Signature.getInstance(
+                "NONEwithECDSA", TestUtils.getConscryptProvider());
+            verifySig.initVerify(kp.getPublic());
+            verifySig.update(new byte[]{1, 2, 3, 4, 5, 6, 7, 8});
+            assertTrue(verifySig.verify(data));
         } finally {
             Security.removeProvider(OpaqueProvider.NAME);
         }
     }
 
-    // Tests that an opaque key will be accepted by the ECDSA signature and that a broken
-    // alternative provider that throws UnsupportedOperationException will be skipped and
-    // a functioning provider that follows will work.
+    // Tests that when a broken provider throws UnsupportedOperationException during initSign, JCA
+    // Signature.initSign skips it and selects the functioning OpaqueProvider that follows.
     @Test
     public void test_NONEwithECDSA_OpaqueKey_BrokenProvider() throws Exception {
         KeyPairGenerator keyGen = KeyPairGenerator.getInstance("EC");
         keyGen.initialize(256);
         KeyPair kp = keyGen.generateKeyPair();
 
-        // Insert these at #2 so that Conscrypt is still the first provider and CryptoUpcalls
-        // has to drop to manual provider selection rather than relying on Signature's internals
         Security.insertProviderAt(new OpaqueProvider(), 2);
         Security.insertProviderAt(new BrokenProvider(), 2);
         try {
-            Signature sig = Signature.getInstance(
-                "NONEwithECDSA", TestUtils.getConscryptProvider());
+            Signature sig = Signature.getInstance("NONEwithECDSA");
             sig.initSign(OpaqueProvider.wrapKeyMarked(kp.getPrivate()));
             sig.update(new byte[]{1, 2, 3, 4, 5, 6, 7, 8});
             byte[] data = sig.sign();
 
-            sig.initVerify(kp.getPublic());
-            sig.update(new byte[]{1, 2, 3, 4, 5, 6, 7, 8});
-            assertTrue(sig.verify(data));
+            Signature verifySig = Signature.getInstance(
+                "NONEwithECDSA", TestUtils.getConscryptProvider());
+            verifySig.initVerify(kp.getPublic());
+            verifySig.update(new byte[]{1, 2, 3, 4, 5, 6, 7, 8});
+            assertTrue(verifySig.verify(data));
         } finally {
             Security.removeProvider(OpaqueProvider.NAME);
             Security.removeProvider(BrokenProvider.NAME);
